@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vault Audit — Password Drill</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,600&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#14151a;
+    --panel:#1d1f25;
+    --panel-2:#242730;
+    --ink:#ece7da;
+    --ink-dim:#9c9a8e;
+    --brass:#b8923d;
+    --brass-bright:#d9b65a;
+    --danger:#c0463b;
+    --safe:#5c8a72;
+    --rule:rgba(255,255,255,0.09);
+  }
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+
+  body{
+    background:var(--bg);
+    background-image:
+      radial-gradient(circle at 15% 0%, rgba(184,146,61,0.08), transparent 45%),
+      repeating-linear-gradient(0deg, rgba(255,255,255,0.012) 0px, rgba(255,255,255,0.012) 1px, transparent 1px, transparent 3px);
+    color:var(--ink);
+    font-family:'Inter', sans-serif;
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+  }
+
+  .wrap{
+    max-width:920px;
+    margin:0 auto;
+    padding:56px 24px 80px;
+  }
+
+  /* ---------- header ---------- */
+  .eyebrow{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11.5px;
+    letter-spacing:.16em;
+    color:var(--brass-bright);
+    text-transform:uppercase;
+    margin:0 0 14px;
+  }
+  .eyebrow::before{content:"◆ "; color:var(--brass);}
+
+  h1{
+    font-family:'Fraunces', serif;
+    font-weight:700;
+    font-size:clamp(40px,6vw,60px);
+    line-height:1.02;
+    margin:0 0 14px;
+    letter-spacing:-0.01em;
+  }
+  h1 em{
+    font-style:italic;
+    font-weight:500;
+    color:var(--brass-bright);
+  }
+
+  .lede{
+    max-width:560px;
+    color:var(--ink-dim);
+    font-size:15.5px;
+    line-height:1.6;
+    margin:0;
+  }
+
+  /* ---------- hero / panel shell ---------- */
+  .panel{
+    background:var(--panel);
+    border:1px solid var(--rule);
+    border-radius:10px;
+    padding:28px;
+  }
+
+  .hero{
+    margin-top:40px;
+    display:grid;
+    grid-template-columns:200px 1fr;
+    gap:32px;
+    align-items:center;
+  }
+  @media (max-width:640px){
+    .hero{grid-template-columns:1fr; gap:24px;}
+  }
+
+  /* ---------- dial ---------- */
+  .dial-wrap{display:flex; flex-direction:column; align-items:center; gap:10px;}
+  .dial-label{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:10.5px;
+    letter-spacing:.12em;
+    color:var(--ink-dim);
+    text-transform:uppercase;
+  }
+  .dial-needle{
+    transform-origin:100px 100px;
+    transform:rotate(-90deg);
+    transition:transform 0.7s cubic-bezier(.34,1.4,.4,1), stroke 0.4s;
+  }
+  @media (prefers-reduced-motion:reduce){
+    .dial-needle{transition:none;}
+  }
+  .dial-readout{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:13px;
+    color:var(--ink);
+  }
+  .dial-readout .strength-word{font-weight:600; letter-spacing:.04em;}
+  .dial-readout .w-WEAK{color:var(--danger);}
+  .dial-readout .w-MODERATE{color:var(--brass-bright);}
+  .dial-readout .w-STRONG{color:var(--safe);}
+
+  /* ---------- form ---------- */
+  label{
+    display:block;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    color:var(--ink-dim);
+    margin-bottom:7px;
+  }
+  .field{margin-bottom:16px;}
+  .pw-row{position:relative;}
+  input[type="text"], input[type="password"]{
+    width:100%;
+    background:var(--panel-2);
+    border:1px solid var(--rule);
+    border-radius:6px;
+    padding:12px 14px;
+    color:var(--ink);
+    font-family:'IBM Plex Mono', monospace;
+    font-size:14.5px;
+    outline:none;
+  }
+  input[type="text"]:focus, input[type="password"]:focus{
+    border-color:var(--brass);
+    box-shadow:0 0 0 3px rgba(184,146,61,0.18);
+  }
+  .pw-row input{padding-right:64px;}
+  .toggle-vis{
+    position:absolute; right:8px; top:50%; transform:translateY(-50%);
+    background:none; border:none; color:var(--ink-dim);
+    font-family:'IBM Plex Mono', monospace; font-size:11px;
+    letter-spacing:.06em; text-transform:uppercase;
+    cursor:pointer; padding:6px 8px;
+  }
+  .toggle-vis:hover{color:var(--brass-bright);}
+
+  .run-btn{
+    width:100%;
+    background:var(--brass);
+    color:#14151a;
+    border:none;
+    border-radius:6px;
+    padding:13px 16px;
+    font-family:'Inter', sans-serif;
+    font-weight:600;
+    font-size:14.5px;
+    cursor:pointer;
+    transition:background 0.15s;
+  }
+  .run-btn:hover{background:var(--brass-bright);}
+  .run-btn:focus-visible{outline:2px solid var(--brass-bright); outline-offset:2px;}
+  .run-btn:disabled{background:#5a5141; color:#a8a193; cursor:wait;}
+
+  .form-note{
+    font-size:12px;
+    color:var(--ink-dim);
+    margin-top:10px;
+    line-height:1.5;
+  }
+  .form-error{
+    font-size:12.5px;
+    color:var(--danger);
+    margin-top:8px;
+    display:none;
+  }
+  .salt-toggle-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.toggle-label {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 48px;
+  height: 26px;
+}
+.switch input { opacity: 0; width: 0; height: 0; }
+.slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: var(--danger);
+  border-radius: 999px;
+  transition: 0.3s;
+}
+.slider:before {
+  position: absolute;
+  content: "";
+  height: 18px;
+  width: 18px;
+  left: 4px;
+  bottom: 4px;
+  background: white;
+  border-radius: 50%;
+  transition: 0.3s;
+}
+input:checked + .slider { background: var(--safe); }
+input:checked + .slider:before { transform: translateX(22px); }
+
+  /* ---------- results area ---------- */
+  .results{
+    margin-top:24px;
+    display:none;
+  }
+  .results.show{display:grid; gap:20px;}
+
+  .row-2{display:grid; grid-template-columns:1fr 1fr; gap:20px;}
+  @media (max-width:640px){.row-2{grid-template-columns:1fr;}}
+
+  .panel-title{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    letter-spacing:.1em;
+    text-transform:uppercase;
+    color:var(--brass-bright);
+    margin:0 0 12px;
+  }
+
+  .hash-box{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12.5px;
+    color:var(--ink-dim);
+    word-break:break-all;
+    background:var(--panel-2);
+    border-radius:6px;
+    padding:12px 14px;
+    line-height:1.5;
+  }
+  .salt-box {
+  font-family:'IBM Plex Mono', monospace;
+  font-size:12.5px;
+  color:var(--brass-bright);
+  word-break:break-all;
+  background:var(--panel-2);
+  border-radius:6px;
+  padding:12px 14px;
+  line-height:1.5;
+}
+
+  .weakness-list{margin:14px 0 0; padding:0; list-style:none; display:flex; flex-wrap:wrap; gap:8px;}
+  .weakness-list li{
+    font-size:11.5px;
+    font-family:'IBM Plex Mono', monospace;
+    color:var(--danger);
+    background:rgba(192,70,59,0.1);
+    border:1px solid rgba(192,70,59,0.3);
+    border-radius:999px;
+    padding:4px 10px;
+  }
+  .weakness-list.empty li{
+    color:var(--safe);
+    background:rgba(92,138,114,0.1);
+    border-color:rgba(92,138,114,0.3);
+  }
+
+  .log-box{
+    background:#0e0f12;
+    border-radius:6px;
+    padding:14px 16px;
+    height:180px;
+    overflow-y:auto;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    color:#7d8a7a;
+    line-height:1.65;
+  }
+  .log-box .hit{color:var(--brass-bright); font-weight:600;}
+  .cursor{
+    display:inline-block; width:7px; height:13px; background:var(--brass-bright);
+    margin-left:2px; vertical-align:middle;
+    animation:blink 1s steps(1) infinite;
+  }
+  @keyframes blink{50%{opacity:0;}}
+  @media (prefers-reduced-motion:reduce){.cursor{animation:none;}}
+
+  /* ---------- stamp ---------- */
+  .stamp-wrap{display:flex; align-items:center; gap:20px; flex-wrap:wrap;}
+  .stamp{
+    font-family:'Fraunces', serif;
+    font-weight:700;
+    font-size:30px;
+    letter-spacing:.06em;
+    padding:10px 22px;
+    border:4px double currentColor;
+    border-radius:8px;
+    transform:rotate(-6deg) scale(1);
+    display:inline-block;
+    animation:stamp-in 0.35s cubic-bezier(.2,1.6,.4,1);
+  }
+  @keyframes stamp-in{
+    0%{transform:rotate(-6deg) scale(1.6); opacity:0;}
+    100%{transform:rotate(-6deg) scale(1); opacity:1;}
+  }
+  @media (prefers-reduced-motion:reduce){.stamp{animation:none;}}
+  .stamp.cracked{color:var(--danger);}
+  .stamp.secure{color:var(--safe);}
+  .stamp-detail{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:13px;
+    color:var(--ink-dim);
+    line-height:1.6;
+  }
+  .stamp-detail b{color:var(--ink); font-weight:600;}
+
+  .caveat{
+    margin-top:14px;
+    font-size:12.5px;
+    color:var(--ink-dim);
+    line-height:1.6;
+    border-left:2px solid var(--brass);
+    padding-left:12px;
+  }
+
+  /* ---------- field manual ---------- */
+  .manual{
+    margin-top:48px;
+  }
+  .manual-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:28px;
+    margin-top:18px;
+  }
+  @media (max-width:640px){.manual-grid{grid-template-columns:1fr;}}
+
+  .manual h3{
+    font-family:'Fraunces', serif;
+    font-weight:600;
+    font-size:18px;
+    margin:0 0 14px;
+  }
+  .manual ul{list-style:none; margin:0; padding:0;}
+  .manual li{
+    display:flex; gap:10px;
+    font-size:13.5px;
+    color:var(--ink-dim);
+    line-height:1.5;
+    padding:8px 0;
+    border-top:1px solid var(--rule);
+  }
+  .manual li:first-child{border-top:none;}
+  .manual li .mark{color:var(--brass-bright); flex-shrink:0;}
+
+  footer{
+    margin-top:48px;
+    font-size:12px;
+    color:var(--ink-dim);
+    line-height:1.6;
+    border-top:1px solid var(--rule);
+    padding-top:20px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <p class="eyebrow">Security drill · local &amp; offline</p>
+  <h1>Vault <em>Audit</em></h1>
+  <p class="lede">Type a password. A 25&#8209;word demo dictionary tries to pick the lock while you watch. Nothing you type leaves this page — every guess and hash happens right here in your browser.</p>
+
+  <div class="panel hero">
+    <div class="dial-wrap">
+      <svg width="200" height="120" viewBox="0 0 200 120">
+        <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="var(--rule)" stroke-width="10" stroke-linecap="round"/>
+        <path d="M 20 100 A 80 80 0 0 1 73 27" fill="none" stroke="var(--danger)" stroke-opacity="0.55" stroke-width="10" stroke-linecap="round"/>
+        <path d="M 73 27 A 80 80 0 0 1 127 27" fill="none" stroke="var(--brass)" stroke-opacity="0.55" stroke-width="10" stroke-linecap="round"/>
+        <path d="M 127 27 A 80 80 0 0 1 180 100" fill="none" stroke="var(--safe)" stroke-opacity="0.55" stroke-width="10" stroke-linecap="round"/>
+        <line id="needle" class="dial-needle" x1="100" y1="100" x2="100" y2="32" stroke="var(--ink-dim)" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="100" cy="100" r="6" fill="var(--brass-bright)"/>
+      </svg>
+      <p class="dial-label">Lock strength</p>
+      <p class="dial-readout" id="dialReadout">— type a password —</p>
+    </div>
+
+    <form id="drillForm">
+      <div class="field">
+        <label for="username">Account name (optional)</label>
+        <input type="text" id="username" placeholder="e.g. jane_smith" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="password">Password to test</label>
+        <div class="pw-row">
+          <input type="password" id="password" placeholder="Type a password…" autocomplete="off">
+          <button type="button" class="toggle-vis" id="toggleVis">Show</button>
+        </div>
+      </div>
+	  <div class="salt-toggle-wrap">
+  <span class="toggle-label">Unsalted</span>
+  <label class="switch">
+    <input type="checkbox" id="saltToggle" checked>
+    <span class="slider"></span>
+  </label>
+  <span class="toggle-label">Salted</span>
+</div>
+      <button type="submit" class="run-btn" id="runBtn">Run the drill</button>
+      <p class="form-error" id="formError">Enter a password to test.</p>
+      <p class="form-note">425 guesses from a 25-word demo list × 17 endings. See the field manual below for what a real attack looks like.</p>
+    </form>
+  </div>
+
+  <div class="results" id="results">
+
+    <div class="row-2">
+      <div class="panel">
+	  <div class="panel-title">Generated Salt</div>
+<div class="salt-box" id="saltBox">—</div>
+        <p class="panel-title">SHA-256 fingerprint</p>
+        <div class="hash-box" id="hashBox">—</div>
+		
+        <ul class="weakness-list" id="weaknessList"></ul>
+      </div>
+      <div class="panel">
+        <p class="panel-title">Pick attempt log</p>
+        <div class="log-box" id="logBox" aria-live="polite"></div>
+      </div>
+    </div>
+
+    <div class="panel" id="stampPanel" style="display:none;">
+      <p class="panel-title">Drill result</p>
+      <div class="stamp-wrap">
+        <span class="stamp" id="stampWord"></span>
+        <div class="stamp-detail" id="stampDetail"></div>
+      </div>
+      <p class="caveat" id="caveat" style="display:none;">
+        Surviving this drill means the password isn't one of 425 toy guesses — it doesn't mean it's safe. Real wordlists hold millions of entries plus pattern rules (word + year, leetspeak, keyboard walks), so a long real-word phrase like this can still fall quickly to an actual attacker.
+      </p>
+    </div>
+
+  </div>
+
+  <div class="manual">
+    <h3 style="font-size:22px; margin-bottom:4px;">Field manual</h3>
+    <p style="color:var(--ink-dim); font-size:13.5px; margin-top:0;">What this drill is showing you, and what to do about it.</p>
+    <div class="manual-grid">
+      <div>
+        <h3>Why this happens so fast</h3>
+        <ul>
+          <li><span class="mark">—</span>Common passwords sit in every public wordlist, so they're guessed in a handful of tries, not thousands.</li>
+          <li><span class="mark">—</span>Dictionary attacks automate guessing — a real one runs millions of combinations a second on ordinary hardware.</li>
+          <li><span class="mark">—</span>Length and true randomness are what push the guess count out of reach, not just adding a digit or symbol.</li>
+          <li><span class="mark">—</span>A hash is a fingerprint, not a lock — anyone holding the hash can test guesses against it offline, with no login attempts to notice.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Checklist for your own passwords</h3>
+        <ul>
+          <li><span class="mark">✓</span>Use 12+ characters — length matters more than complexity tricks.</li>
+          <li><span class="mark">✓</span>Mix uppercase, lowercase, numbers, and symbols throughout, not just at the end.</li>
+          <li><span class="mark">✓</span>Avoid real words, names, and dates, even with substitutions.</li>
+          <li><span class="mark">✓</span>Use a unique password for every account.</li>
+          <li><span class="mark">✓</span>Turn on multi-factor authentication wherever it's offered.</li>
+          <li><span class="mark">✓</span>Let a password manager generate and store them.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    This is an educational drill with a deliberately tiny dictionary (25 words × 17 endings = 425 guesses) — it's built to illustrate the idea, not to benchmark real password security. All hashing and matching run locally in your browser; nothing is sent to a server or stored anywhere.
+  </footer>
+
+</div>
+
+<script>
+const DICTIONARY = [
+  "password","123456","password123","admin","letmein","pass@123","legend",
+  "welcome","monkey","dragon","master","qwerty",
+  "123456789","12345678","12345","1234567","abc123",
+  "batman","trustno1","passw0rd","hello","charlie",
+  "donald","password1","123123","000000","111111"
+];
+const VARIATIONS = ["","123","1234","12345","123456","!","@","#","$","%","^","&","*","1","0","12","123"];
+const SYMBOLS = "!@#$%^&*()_+-=[]{}|;:,.<>?";
+
+function sleep(ms){ return new Promise(r => setTimeout(r, ms)); }
+
+// Self-contained SHA-256 (no Web Crypto dependency, works on file:// pages too)
+function rotr(x, n){ return (x >>> n) | (x << (32 - n)); }
+
+const SHA256_K = [
+  0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+  0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+  0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+  0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+  0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+  0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+  0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+  0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+];
+
+function sha256Bytes(message){
+  const msgLen = message.length;
+  const bitLen = msgLen * 8;
+  const totalLen = (((msgLen + 9 + 63) >> 6) << 6);
+  const withOne = new Uint8Array(totalLen);
+  withOne.set(message);
+  withOne[msgLen] = 0x80;
+  const dv = new DataView(withOne.buffer);
+  const highLen = Math.floor(bitLen / 0x100000000);
+  const lowLen = bitLen >>> 0;
+  dv.setUint32(withOne.length - 8, highLen, false);
+  dv.setUint32(withOne.length - 4, lowLen, false);
+
+  let H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+
+  for (let offset = 0; offset < withOne.length; offset += 64){
+    const w = new Uint32Array(64);
+    for (let i = 0; i < 16; i++){
+      w[i] = dv.getUint32(offset + i * 4, false);
+    }
+    for (let i = 16; i < 64; i++){
+      const s0 = rotr(w[i-15],7) ^ rotr(w[i-15],18) ^ (w[i-15] >>> 3);
+      const s1 = rotr(w[i-2],17) ^ rotr(w[i-2],19) ^ (w[i-2] >>> 10);
+      w[i] = (w[i-16] + s0 + w[i-7] + s1) >>> 0;
+    }
+    let [a,b,c,d,e,f,g,h] = H;
+    for (let i = 0; i < 64; i++){
+      const S1 = rotr(e,6) ^ rotr(e,11) ^ rotr(e,25);
+      const ch = (e & f) ^ (~e & g);
+      const temp1 = (h + S1 + ch + SHA256_K[i] + w[i]) >>> 0;
+      const S0 = rotr(a,2) ^ rotr(a,13) ^ rotr(a,22);
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const temp2 = (S0 + maj) >>> 0;
+      h = g; g = f; f = e; e = (d + temp1) >>> 0;
+      d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
+    }
+    H = [
+      (H[0]+a)>>>0, (H[1]+b)>>>0, (H[2]+c)>>>0, (H[3]+d)>>>0,
+      (H[4]+e)>>>0, (H[5]+f)>>>0, (H[6]+g)>>>0, (H[7]+h)>>>0
+    ];
+  }
+
+  return H.map(x => x.toString(16).padStart(8,'0')).join('');
+}
+
+async function sha256Hex(str){
+  return sha256Bytes(new TextEncoder().encode(str));
+}
+
+function analyzeStrength(password){
+  const length = password.length;
+  const hasLower = /[a-z]/.test(password);
+  const hasUpper = /[A-Z]/.test(password);
+  const hasDigit = /[0-9]/.test(password);
+  const hasSymbol = [...password].some(c => SYMBOLS.includes(c));
+  const isCommon = DICTIONARY.includes(password.toLowerCase());
+
+  let score = 0;
+  const weaknesses = [];
+
+  if (length >= 8) score += 1;
+  else if (length >= 6) score += 0.5;
+  else weaknesses.push("Too short (min 8 chars)");
+
+  if (hasLower) score += 1; else weaknesses.push("No lowercase");
+  if (hasUpper) score += 1; else weaknesses.push("No uppercase");
+  if (hasDigit) score += 1; else weaknesses.push("No numbers");
+  if (hasSymbol) score += 2; else weaknesses.push("No symbols");
+  if (isCommon) { score -= 2; weaknesses.push("Common password"); }
+
+  let strength;
+  if (score >= 5 && !isCommon) strength = "STRONG";
+  else if (score >= 3) strength = "MODERATE";
+  else strength = "WEAK";
+
+  return { score, weaknesses, strength };
+}
+
+function updateDial(score, strength){
+  const clamped = Math.max(-2, Math.min(6, score));
+  const pct = (clamped + 2) / 8;          // 0..1 across full -2..6 range
+  const deg = -90 + pct * 180;            // -90deg (left) to +90deg (right)
+  document.getElementById('needle').setAttribute('transform', `rotate(${deg} 100 100)`);
+
+  const readout = document.getElementById('dialReadout');
+  readout.innerHTML = `${score.toFixed(1).replace('.0','')}/6 — <span class="strength-word w-${strength}">${strength}</span>`;
+}
+
+function renderWeaknesses(weaknesses){
+  const list = document.getElementById('weaknessList');
+  list.innerHTML = '';
+  if (weaknesses.length === 0){
+    list.classList.add('empty');
+    const li = document.createElement('li');
+    li.textContent = 'No flagged weaknesses';
+    list.appendChild(li);
+  } else {
+    list.classList.remove('empty');
+    weaknesses.forEach(w => {
+      const li = document.createElement('li');
+      li.textContent = w;
+      list.appendChild(li);
+    });
+  }
+}
+
+function appendLog(box, html){
+  const line = document.createElement('div');
+  line.innerHTML = html;
+  box.appendChild(line);
+  box.scrollTop = box.scrollHeight;
+}
+async function runAttack(targetHash, logBox, salt){
+  logBox.innerHTML = '';
+  const start = performance.now();
+  let attempts = 0;
+  let found = null;
+
+  outer:
+  for (const word of DICTIONARY){
+    for (const variant of VARIATIONS){
+      attempts++;
+      const guess = word + variant;
+      const h = await sha256Hex(guess+salt);
+      if (attempts % 5 === 0 || h === targetHash){
+        appendLog(logBox, `#${String(attempts).padStart(3,'0')}  trying "${guess}"`);
+      }
+    if (h === targetHash){
+  found = guess;
+  appendLog(logBox, `<span class="hit">#${String(attempts).padStart(3,'0')}  MATCH on "${guess}"</span>`);
+  break outer;
+}
+      await sleep(5);
+    }
+  }
+  appendLog(logBox, '<span class="cursor"></span>');
+  const elapsed = performance.now() - start;
+  return { found, attempts, elapsed };
+}
+function generateSalt() {
+  const array = new Uint8Array(16);
+  crypto.getRandomValues(array);
+  return Array.from(array).map(b => b.toString(16).padStart(2,'0')).join('');
+}
+
+const form = document.getElementById('drillForm');
+const passwordInput = document.getElementById('password');
+const toggleVis = document.getElementById('toggleVis');
+const runBtn = document.getElementById('runBtn');
+const formError = document.getElementById('formError');
+const results = document.getElementById('results');
+const stampPanel = document.getElementById('stampPanel');
+
+toggleVis.addEventListener('click', () => {
+  const isPw = passwordInput.type === 'password';
+  passwordInput.type = isPw ? 'text' : 'password';
+  toggleVis.textContent = isPw ? 'Hide' : 'Show';
+});
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const password = passwordInput.value;
+
+  if (!password){
+    formError.style.display = 'block';
+    return;
+  }
+  formError.style.display = 'none';
+
+  runBtn.disabled = true;
+  runBtn.textContent = 'Running…';
+  results.classList.add('show');
+  stampPanel.style.display = 'none';
+
+  try {
+    // Hash + strength (instant)
+    const useSalt = document.getElementById('saltToggle').checked;
+let salt = '';
+let hash;
+
+if (useSalt) {
+  salt = generateSalt();
+  hash = await sha256Hex(password + salt);
+  document.getElementById('saltBox').textContent = salt;
+} else {
+  hash = await sha256Hex(password);
+  document.getElementById('saltBox').textContent = '— not generated';
+}
+    document.getElementById('hashBox').textContent = hash;
+    const { score, weaknesses, strength } = analyzeStrength(password);
+    updateDial(score, strength);
+    renderWeaknesses(weaknesses);
+
+    // Animated attack
+    const logBox = document.getElementById('logBox');
+   const { found, attempts, elapsed } = await runAttack(hash, logBox, useSalt ? salt : '');
+
+    const stampWord = document.getElementById('stampWord');
+    const stampDetail = document.getElementById('stampDetail');
+    const caveat = document.getElementById('caveat');
+
+    if (found){
+      stampWord.textContent = 'CRACKED';
+      stampWord.className = 'stamp cracked';
+      stampDetail.innerHTML = `Recovered password: <b>${found}</b><br>${attempts} attempts · ${elapsed.toFixed(1)}ms`;
+      caveat.style.display = 'none';
+    } else {
+      stampWord.textContent = 'SECURE';
+      stampWord.className = 'stamp secure';
+      stampDetail.innerHTML = `Not in the demo list<br>${attempts} attempts · ${elapsed.toFixed(1)}ms`;
+      caveat.style.display = 'block';
+    }
+    stampPanel.style.display = 'block';
+  } catch (err) {
+    formError.textContent = 'Something went wrong running the drill: ' + err.message;
+    formError.style.display = 'block';
+  }
+
+  runBtn.disabled = false;
+  runBtn.textContent = 'Run the drill';
+});
+</script>
+</body>
+</html>
